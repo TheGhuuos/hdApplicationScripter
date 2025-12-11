@@ -1,10 +1,15 @@
 --[[
 
-MainClass
+MainClass for the RobberyService
 
 public module used:
 - ZonePlus by HD
-- This is a class from RobberyService
+
+!! FOR APPLICATION READERS:
+- Go to the "supplier"
+- Grab a "Drill kit"
+- Head to the bank and rob the vault
+- Run back to the supplier to drop-off
 ]]
 
 local Main = {}
@@ -35,21 +40,23 @@ function Main.New(folder : Folder, config : tbl) -- setting up, this script spec
 	assert(config.Valuables, "RobberyClass: valuables missing")
 	assert(config.Cooldown, "RobberyClass: cooldown missing")
 	
+	-- Initializing the class/metatable
 	local self = setmetatable({}, Main)
-
+	
+	-- Variables :: main
 	self.Folder = folder
-	self.Valuables = folder.Valuables
 	self.ActiveRobbery = false
 	self.Cooldown = true
 	
+	-- Instances
+	self.Valuables = folder.Valuables
 	self.VaultInstance = folder.Vault
-
+	
+	-- Variables :: misc
 	self.Config = config
 	self.InVault = {}
 	
-
-	
-	
+	-- Setting up zones via ZonePlus
 	local Zone = ZonePlus.new(folder.VaultZone)
 	Zone.playerEntered:Connect(function(player)
 		print("hi")
@@ -63,7 +70,6 @@ function Main.New(folder : Folder, config : tbl) -- setting up, this script spec
 		)
 	end)
 	
-	
 	Zone.playerExited:Connect(function(player)
 		local Found = table.find(self.InVault, player)
 		if not Found then return end
@@ -72,11 +78,13 @@ function Main.New(folder : Folder, config : tbl) -- setting up, this script spec
 			Found
 		)
 	end)
+	
 	self:SetDisplay(string.format("The %s is not being robbed.", self.Config.Name))
 	self.VaultInstance.Main.ProximityPrompt.Triggered:Connect(function(player)
 		self:Vault(player)
 	end)
-
+	
+	-- Setting up prompts
 	for index, value in self.Valuables:GetChildren() do
 		local ProximityPrompt : ProximityPrompt = value:FindFirstChildOfClass("ProximityPrompt")
 		if not ProximityPrompt then
@@ -109,11 +117,11 @@ function Main:Kick(player : Player)
 end
 function Main:Start()
 	if self.ActiveRobbery or self.Cooldown then
-		return
+		return -- dumb check, ensuring it is "robbable" state
 	end
 	
 	self.ActiveRobbery = true
-	NotifyRemote:FireAllClients("Radio", "The bank is being robbed", 15) -- will make another template for robbery
+	NotifyRemote:FireAllClients("Radio", "The bank is being robbed", 15) -- game announcement
 
 	for index, value in self.Folder.Alarms:GetChildren() do
 		if not value:IsA("Part") or not value:FindFirstChildOfClass("Sound") then continue end
@@ -187,20 +195,21 @@ function Main:Vault(player : Player)
 
 	local Duffelbag = player.Character:FindFirstChild("Drill")
 	if not Duffelbag then
+		-- %% auto now to prevent new players from getting confused
 		--Remotes.SetWaypoint:FireClient(player, workspace.System.Shops.IllegalDealer.Part)
 		--NotifyRemote:FireClient(player, "Error", "You need to buy a duffel bag", 4)
 		return
 	end
 	Duffelbag:Destroy()
 
-	task.spawn(function() self:Start() end)
+	task.spawn(function() self:Start() end) -- this will alert other players of the robbery, i do this before the vault opens to players have time to head to the bank and take over the robbery (pretty fun scenarios happen)
 
 	player:SetAttribute("BankRobberies", player:GetAttribute("BankRobberies") + 1)
 	
 	NotifyRemote:FireClient(player, "Success", "Protect the drill until it's done", 4)
-	local Drill = script.Drill:Clone()
+	
+	local Drill = script.Drill:Clone() -- the drill itself
 	Drill.Parent = workspace
-
 	Drill.Base.Sound:Play()
 
 	for i = self.Config.DrillDuration, 1, -1 do
