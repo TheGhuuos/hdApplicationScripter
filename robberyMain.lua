@@ -262,7 +262,7 @@ function Main:Steal(player : Player, part : Instance)
 
 	if CurrentlyStolen + 1 >= Limit then
 		Duffelbag:SetAttribute("Stolen", Limit)
-	else
+	else -- might clamp this check to prevent additional lines mb
 		Duffelbag:SetAttribute("Stolen", CurrentlyStolen + 1)
 	end
 	
